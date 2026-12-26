@@ -1,0 +1,6 @@
+{
+  "name": "Pro Daily Tips",
+  "description": "Daily football match predictions, live accumulator slip builder, booking code sharing, and VIP picks manager.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

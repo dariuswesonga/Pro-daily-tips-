@@ -1,0 +1,424 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared Primitive Helpers ----
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedEmail()
+        && request.auth.token.email == 'dariuspyrex@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // ---- Entity Validation Blueprints (verbatim from firebase-blueprint.json) ----
+    function isValidMemberProfile(data) {
+      return data.keys().hasAll([
+          'uid',
+          'email',
+          'displayName',
+          'notifyKickoff',
+          'notifyHalftimeFulltime',
+          'notifyNewSelections',
+          'notifyVipWins',
+          'browserPushEnabled',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'displayName',
+          'photoURL',
+          'notifyKickoff',
+          'notifyHalftimeFulltime',
+          'notifyNewSelections',
+          'notifyVipWins',
+          'browserPushEnabled',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && isOptionalString(data, 'photoURL', 500)
+        && data.notifyKickoff is bool
+        && data.notifyHalftimeFulltime is bool
+        && data.notifyNewSelections is bool
+        && data.notifyVipWins is bool
+        && data.browserPushEnabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMemberReadState(data, userId, notifId) {
+      return data.keys().hasAll(['uid', 'notificationId', 'isRead', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'notificationId', 'isRead', 'createdAt'])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.notificationId is string
+        && isValidId(data.notificationId)
+        && data.notificationId == notifId
+        && data.isRead is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidBroadcastNotification(data, notifId) {
+      return data.keys().hasAll([
+          'id',
+          'type',
+          'title',
+          'message',
+          'isPublic',
+          'createdByUid',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'type',
+          'title',
+          'message',
+          'matchLabel',
+          'sector',
+          'ctaLabel',
+          'isPublic',
+          'createdByUid',
+          'createdAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == notifId
+        && data.type in [
+          'kickoff',
+          'lineup',
+          'selection',
+          'halftime',
+          'fulltime',
+          'vip-win',
+          'vip-promo'
+        ]
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 120
+        && data.message is string
+        && data.message.size() >= 1
+        && data.message.size() <= 500
+        && isOptionalString(data, 'matchLabel', 140)
+        && (
+          !('sector' in data)
+          || data.sector in ['accumulator', 'correct-score', 'corners-bookings']
+        )
+        && isOptionalString(data, 'ctaLabel', 40)
+        && data.isPublic is bool
+        && data.createdByUid is string
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStatInt(val, maxVal) {
+      return val is int && val >= 0 && val <= maxVal;
+    }
+
+    function isValidLiveMatchStat(data, matchId) {
+      return data.keys().hasAll([
+          'id',
+          'league',
+          'phase',
+          'minute',
+          'kickoffLabel',
+          'homeTeam',
+          'awayTeam',
+          'homeScore',
+          'awayScore',
+          'homePossession',
+          'awayPossession',
+          'homeShots',
+          'awayShots',
+          'homeShotsOnTarget',
+          'awayShotsOnTarget',
+          'homeCorners',
+          'awayCorners',
+          'homeYellowCards',
+          'awayYellowCards',
+          'homeRedCards',
+          'awayRedCards',
+          'isVipLinked',
+          'isPublic',
+          'updatedByUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'league',
+          'country',
+          'phase',
+          'minute',
+          'kickoffLabel',
+          'homeTeam',
+          'awayTeam',
+          'homeScore',
+          'awayScore',
+          'htScore',
+          'homePossession',
+          'awayPossession',
+          'homeShots',
+          'awayShots',
+          'homeShotsOnTarget',
+          'awayShotsOnTarget',
+          'homeCorners',
+          'awayCorners',
+          'homeYellowCards',
+          'awayYellowCards',
+          'homeRedCards',
+          'awayRedCards',
+          'lineupNote',
+          'isVipLinked',
+          'isPublic',
+          'updatedByUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == matchId
+        && data.league is string
+        && data.league.size() >= 1
+        && data.league.size() <= 100
+        && isOptionalString(data, 'country', 60)
+        && data.phase in ['upcoming', 'lineups', 'live', 'ht', 'ft']
+        && isValidStatInt(data.minute, 150)
+        && data.kickoffLabel is string
+        && data.kickoffLabel.size() <= 60
+        && data.homeTeam is string
+        && data.homeTeam.size() >= 1
+        && data.homeTeam.size() <= 80
+        && data.awayTeam is string
+        && data.awayTeam.size() >= 1
+        && data.awayTeam.size() <= 80
+        && isValidStatInt(data.homeScore, 50)
+        && isValidStatInt(data.awayScore, 50)
+        && isOptionalString(data, 'htScore', 20)
+        && isValidStatInt(data.homePossession, 100)
+        && isValidStatInt(data.awayPossession, 100)
+        && isValidStatInt(data.homeShots, 100)
+        && isValidStatInt(data.awayShots, 100)
+        && isValidStatInt(data.homeShotsOnTarget, 100)
+        && isValidStatInt(data.awayShotsOnTarget, 100)
+        && isValidStatInt(data.homeCorners, 60)
+        && isValidStatInt(data.awayCorners, 60)
+        && isValidStatInt(data.homeYellowCards, 20)
+        && isValidStatInt(data.awayYellowCards, 20)
+        && isValidStatInt(data.homeRedCards, 11)
+        && isValidStatInt(data.awayRedCards, 11)
+        && isOptionalString(data, 'lineupNote', 300)
+        && data.isVipLinked is bool
+        && data.isPublic is bool
+        && data.updatedByUid is string
+        && isValidId(data.updatedByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---- Collection: members (Private PII — Owner or Admin Only) ----
+    match /members/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn()
+        && isVerifiedEmail()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidMemberProfile(incoming())
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isVerifiedEmail()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidMemberProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'photoURL',
+          'notifyKickoff',
+          'notifyHalftimeFulltime',
+          'notifyNewSelections',
+          'notifyVipWins',
+          'browserPushEnabled',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      // ---- Subcollection: inbox read states (Master Gate checks parent member doc) ----
+      match /inbox/{notifId} {
+        allow get: if isValidId(userId)
+          && isValidId(notifId)
+          && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn()
+          && isOwner(userId)
+          && existing().uid == request.auth.uid;
+        allow create: if isSignedIn()
+          && isVerifiedEmail()
+          && isValidId(userId)
+          && isValidId(notifId)
+          && isOwner(userId)
+          && isValidMemberReadState(incoming(), userId, notifId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/members/$(userId));
+        allow update: if isSignedIn()
+          && isVerifiedEmail()
+          && isValidId(userId)
+          && isValidId(notifId)
+          && isOwner(userId)
+          && isValidMemberReadState(incoming(), userId, notifId)
+          && incoming().uid == existing().uid
+          && incoming().notificationId == existing().notificationId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['isRead'])
+          && exists(/databases/$(database)/documents/members/$(userId));
+        allow delete: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(notifId)
+          && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // ---- Collection: notifications (Public sports alerts, Admin-only writes) ----
+    match /notifications/{notifId} {
+      allow get: if isValidId(notifId) && (existing().isPublic == true || isAdmin());
+      allow list: if existing().isPublic == true || isAdmin();
+      allow create: if isSignedIn()
+        && isValidId(notifId)
+        && isValidBroadcastNotification(incoming(), notifId)
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update: if isSignedIn()
+        && isValidId(notifId)
+        && isValidBroadcastNotification(incoming(), notifId)
+        && incoming().id == existing().id
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'type',
+          'title',
+          'message',
+          'matchLabel',
+          'sector',
+          'ctaLabel',
+          'isPublic'
+        ])
+        && isAdmin();
+      allow delete: if isValidId(notifId) && isAdmin();
+    }
+
+    // ---- Collection: liveMatches (Public live football stats & FT, Admin-only writes) ----
+    match /liveMatches/{matchId} {
+      allow get: if isValidId(matchId) && (existing().isPublic == true || isAdmin());
+      allow list: if existing().isPublic == true || isAdmin();
+      allow create: if isSignedIn()
+        && isValidId(matchId)
+        && isValidLiveMatchStat(incoming(), matchId)
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isSignedIn()
+        && isValidId(matchId)
+        && isValidLiveMatchStat(incoming(), matchId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'league',
+          'country',
+          'phase',
+          'minute',
+          'kickoffLabel',
+          'homeTeam',
+          'awayTeam',
+          'homeScore',
+          'awayScore',
+          'htScore',
+          'homePossession',
+          'awayPossession',
+          'homeShots',
+          'awayShots',
+          'homeShotsOnTarget',
+          'awayShotsOnTarget',
+          'homeCorners',
+          'awayCorners',
+          'homeYellowCards',
+          'awayYellowCards',
+          'homeRedCards',
+          'awayRedCards',
+          'lineupNote',
+          'isVipLinked',
+          'isPublic',
+          'updatedByUid',
+          'updatedAt'
+        ])
+        && (existing().phase != 'ft' || isAdmin())
+        && isAdmin();
+      allow delete: if isValidId(matchId) && isAdmin();
+    }
+
+    // ---- Collection: admins (Locked to console/server management) ----
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if false;
+      allow write: if false;
+    }
+  }
+}

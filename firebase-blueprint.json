@@ -1,0 +1,334 @@
+{
+  "entities": {
+    "MemberProfile": {
+      "title": "MemberProfile",
+      "description": "Registered member account profile and automatic notification preferences (private PII).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "notifyKickoff": {
+          "type": "boolean"
+        },
+        "notifyHalftimeFulltime": {
+          "type": "boolean"
+        },
+        "notifyNewSelections": {
+          "type": "boolean"
+        },
+        "notifyVipWins": {
+          "type": "boolean"
+        },
+        "browserPushEnabled": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "notifyKickoff",
+        "notifyHalftimeFulltime",
+        "notifyNewSelections",
+        "notifyVipWins",
+        "browserPushEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MemberReadState": {
+      "title": "MemberReadState",
+      "description": "Tracks read status of a broadcast notification for an individual member.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "notificationId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "isRead": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "notificationId", "isRead", "createdAt"]
+    },
+    "BroadcastNotification": {
+      "title": "BroadcastNotification",
+      "description": "Public match alert broadcast to registered members (kickoffs, lineups, HT/FT, new tips, VIP wins).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "kickoff",
+            "lineup",
+            "selection",
+            "halftime",
+            "fulltime",
+            "vip-win",
+            "vip-promo"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "matchLabel": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "sector": {
+          "type": "string",
+          "enum": ["accumulator", "correct-score", "corners-bookings"]
+        },
+        "ctaLabel": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "title",
+        "message",
+        "isPublic",
+        "createdByUid",
+        "createdAt"
+      ]
+    },
+    "LiveMatchStat": {
+      "title": "LiveMatchStat",
+      "description": "Live football match statistics, lineup info, and half-time/full-time results.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "league": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "country": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "phase": {
+          "type": "string",
+          "enum": ["upcoming", "lineups", "live", "ht", "ft"]
+        },
+        "minute": {
+          "type": "integer"
+        },
+        "kickoffLabel": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "homeTeam": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "awayTeam": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "homeScore": {
+          "type": "integer"
+        },
+        "awayScore": {
+          "type": "integer"
+        },
+        "htScore": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "homePossession": {
+          "type": "integer"
+        },
+        "awayPossession": {
+          "type": "integer"
+        },
+        "homeShots": {
+          "type": "integer"
+        },
+        "awayShots": {
+          "type": "integer"
+        },
+        "homeShotsOnTarget": {
+          "type": "integer"
+        },
+        "awayShotsOnTarget": {
+          "type": "integer"
+        },
+        "homeCorners": {
+          "type": "integer"
+        },
+        "awayCorners": {
+          "type": "integer"
+        },
+        "homeYellowCards": {
+          "type": "integer"
+        },
+        "awayYellowCards": {
+          "type": "integer"
+        },
+        "homeRedCards": {
+          "type": "integer"
+        },
+        "awayRedCards": {
+          "type": "integer"
+        },
+        "lineupNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "isVipLinked": {
+          "type": "boolean"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "league",
+        "phase",
+        "minute",
+        "kickoffLabel",
+        "homeTeam",
+        "awayTeam",
+        "homeScore",
+        "awayScore",
+        "homePossession",
+        "awayPossession",
+        "homeShots",
+        "awayShots",
+        "homeShotsOnTarget",
+        "awayShotsOnTarget",
+        "homeCorners",
+        "awayCorners",
+        "homeYellowCards",
+        "awayYellowCards",
+        "homeRedCards",
+        "awayRedCards",
+        "isVipLinked",
+        "isPublic",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted admin marker document (managed out-of-band).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": ["uid", "enabled"]
+    }
+  },
+  "firestore": {
+    "/members/{userId}": {
+      "schema": { "$ref": "#/entities/MemberProfile" },
+      "description": "Private member profile and notification preferences, readable and writable only by the owning authenticated user."
+    },
+    "/members/{userId}/inbox/{notifId}": {
+      "schema": { "$ref": "#/entities/MemberReadState" },
+      "description": "Owner-only notification read states under each member profile."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/BroadcastNotification" },
+      "description": "Public sports alert broadcasts (kickoff, lineup, HT/FT, new tips, VIP wins). Writable by verified admins only."
+    },
+    "/liveMatches/{matchId}": {
+      "schema": { "$ref": "#/entities/LiveMatchStat" },
+      "description": "Public live football stats and full-time match results. Writable by verified admins only."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Server/console-managed admin allowlist. Client writes are denied."
+    }
+  }
+}
